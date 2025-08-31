@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using NZWalks.API.Models.DTO;
+using NZWalks.API.Repositories;
 
 namespace NZWalks.API.Controllers
 {
@@ -10,10 +11,12 @@ namespace NZWalks.API.Controllers
     public class AuthController : ControllerBase
     {
         private readonly UserManager<IdentityUser> _userManager;
+        private readonly ITokenRepository _tokenRepository;
 
-        public AuthController(UserManager<IdentityUser> userManager)
+        public AuthController(UserManager<IdentityUser> userManager, ITokenRepository tokenRepository)
         {
             _userManager = userManager;
+            _tokenRepository = tokenRepository;
         }
         [HttpPost]
         [Route("Register")]
@@ -22,7 +25,7 @@ namespace NZWalks.API.Controllers
         {
             var identityUser = new IdentityUser
             {
-                UserName = registerRequestDto.UserName,
+                UserName = registerRequestDto.UserName, 
                 Email = registerRequestDto.UserName
             };
             var identityResult = await _userManager.CreateAsync(identityUser, registerRequestDto.Password);
@@ -54,6 +57,21 @@ namespace NZWalks.API.Controllers
 
                 if (checkPasswordResult)
                 {
+                   var roles = await _userManager.GetRolesAsync(user);
+
+                    if (roles != null) 
+                    {
+                        var jwtToken = _tokenRepository.CreateJWTToken(user, roles.ToList());
+
+                        var response = new LoginResponseDto
+                        {
+                            JwtToken = jwtToken
+                        };
+                         
+                        return Ok(jwtToken);
+                    }
+
+
                     return Ok();
                 }
             }
